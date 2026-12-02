@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curvature Blindness Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Poppins:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: matches the Curvature Blindness slides. IDEA: the deck's sky-blue page with a ruled header.
+   PICTURE: the mid-gray stimulus window (kept gray, as in the paper). COLOUR and TYPE: sky blue, near-black, one stronger blue;
+   Playfair Display caps for the title, Poppins for everything else. LAYOUT: one column, stimulus on top, controls and data below. */
+:root{
+  --bg:#96BBF9; --panel:#F4F7FE; --ink:#222222; --muted:#465064; --rule:#C9D5EA; --line:#222222;
+  --accent:#2F5FD0; --accent-soft:#D6E4FD; --accent-ink:#ffffff; --zig:#222222; --zig-soft:#DCE6FA;
+  --tab-on:#222222; --tab-on-ink:#96BBF9;
+  --display:"Playfair Display",Georgia,serif;
+  --body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#222222; --panel:#2C3038; --ink:#F4F6FB; --muted:#B9C4D8; --rule:#41474F; --line:#96BBF9;
+  --accent:#96BBF9; --accent-soft:#2E3B55; --accent-ink:#222222; --zig:#F4F6FB; --zig-soft:#33405A;
+  --tab-on:#96BBF9; --tab-on-ink:#222222; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#222222; --panel:#2C3038; --ink:#F4F6FB; --muted:#B9C4D8; --rule:#41474F; --line:#96BBF9;
+  --accent:#96BBF9; --accent-soft:#2E3B55; --accent-ink:#222222; --zig:#F4F6FB; --zig-soft:#33405A;
+  --tab-on:#96BBF9; --tab-on-ink:#222222; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55}
+.topbar{display:flex;align-items:center;gap:20px}
+.topbar span{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.topbar i{flex:1;height:1.5px;background:var(--line);min-width:40px}
+.wrap{max-width:980px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+h1{font-family:var(--display);font-size:clamp(30px,5vw,46px);font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink);margin:8px 0 0;font-size:14.5px}
+nav{display:flex;gap:4px;background:var(--panel);border:1.5px solid var(--line);border-radius:0;padding:4px}
+nav button{border:0;background:transparent;color:var(--muted);font:600 14px var(--body);padding:8px 14px;border-radius:0;cursor:pointer;min-height:40px}
+nav button[aria-selected="true"]{background:var(--tab-on);color:var(--tab-on-ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage{position:relative;border-radius:0;border:1.5px solid var(--line);overflow:hidden;background:#808080;aspect-ratio:5/2;max-width:100%}
+.stage canvas{width:100%;height:100%;display:block}
+.panel{background:var(--panel);border:0;border-top:3px solid var(--line);border-radius:0;padding:16px;display:flex;flex-direction:column;gap:14px}
+.panel h2{font-family:var(--display);font-size:22px;margin:0;font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+.hint{color:var(--muted);font-size:13.5px;margin:0;max-width:72ch}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 20px}
+.ctl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ctl label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.ctl output{font:500 12px var(--mono);color:var(--ink);text-transform:none;letter-spacing:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select,input[type=text]{font:15px var(--body);padding:7px 9px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);min-width:0;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:600 14px var(--body);padding:10px 18px;border-radius:0;min-height:42px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--tab-on);color:var(--tab-on-ink);border-color:var(--tab-on)}
+.btn.danger{color:var(--zig)}
+.expcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.expcards label{display:flex;flex-direction:column;gap:4px;border:1.5px solid var(--rule);border-radius:0;padding:12px 14px;cursor:pointer;background:var(--bg)}
+.expcards label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.expcards input{position:absolute;opacity:0;pointer-events:none}
+.expcards label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.expcards b{font-size:15px}
+.expcards span{font-size:13px;color:var(--muted)}
+.expcards .meta{color:var(--ink)}
+.answer{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.answer button{font:600 17px var(--body);padding:16px 10px;border-radius:0;cursor:pointer;border:2px solid var(--rule);background:var(--panel);color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px}
+.answer button svg{width:84px;height:22px}
+.answer button.s:hover,.answer button.z:hover{border-color:var(--line)}
+.answer kbd{font:500 12px var(--mono);color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:0 6px}
+.progress{height:6px;background:var(--rule);border-radius:3px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);width:0}
+.meta{font:500 12.5px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.chart{border:1px solid var(--rule);border-radius:0;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.chart h3{font-size:14px;margin:0;font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.chart svg{width:100%;max-width:620px;height:auto;display:block;margin:0 auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink)}
+.legend span{display:flex;align-items:center;gap:6px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+td.num{font-family:var(--mono);font-size:12.5px;text-align:right}
+th.num{text-align:right}
+.empty{border:1px dashed var(--rule);border-radius:0;padding:22px;color:var(--muted);text-align:center}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--zig)}
+textarea{width:100%;min-height:120px;font:12px var(--mono);background:var(--panel);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:8px}
+.chip{font:500 11.5px var(--mono);padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip.ill{background:var(--zig-soft);color:var(--zig)}
+details{border:1px solid var(--rule);border-radius:0;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+details ul{margin:8px 0 2px;padding-left:20px;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+details[open] summary{margin-bottom:4px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head><body>
+<div class="wrap">
+  <div class="topbar"><span>Emma López&#160;&#160;|&#160;&#160;Psych30</span><i></i></div>
+  <header>
+    <div>
+      <h1>Curvature Blindness Lab</h1>
+      <p class="sub">A replication of Takahashi (2017): is a briefly flashed line wavy or zigzag?</p>
+    </div>
+    <nav role="tablist">
+      <button role="tab" id="t-demo" aria-selected="true">Demo</button>
+      <button role="tab" id="t-run" aria-selected="false">Run test</button>
+      <button role="tab" id="t-res" aria-selected="false">Results</button>
+    </nav>
+  </header>
+
+  <div class="stage"><canvas id="cv" aria-label="Stimulus display"></canvas></div>
+
+  <!-- DEMO -->
+  <section class="panel" id="p-demo">
+    <h2>Live demo</h2>
+    <p class="hint">Classic figure: rows alternate between color changes at the bends (looks zigzag) and changes halfway between bends (looks smooth). Move the sliders to break the illusion on stage.</p>
+    <div class="controls">
+      <div class="ctl"><label for="d-mode">Figure</label>
+        <select id="d-mode"><option value="classic">Classic: alternating rows</option><option value="single">All rows the same</option></select></div>
+      <div class="ctl"><label for="d-amp">Wave height <output id="o-amp">10 px</output></label><input type="range" id="d-amp" min="2" max="30" value="10"></div>
+      <div class="ctl"><label for="d-p">Color-change offset <output id="o-p">0</output></label><input type="range" id="d-p" min="0" max="6" value="0" step="1"></div>
+      <div class="ctl"><label for="d-bg">Background gray <output id="o-bg">128</output></label><input type="range" id="d-bg" min="0" max="255" value="128"></div>
+    </div>
+    <p class="hint">Moving the offset slider switches to "All rows the same". 0 means the color changes right at each peak and trough; π/2 means it changes halfway between them.</p>
+  </section>
+
+  <!-- RUN -->
+  <section class="panel" id="p-run" hidden>
+    <div id="setup" style="display:flex;flex-direction:column;gap:14px">
+      <h2>Run one of Takahashi’s experiments</h2>
+      <p class="hint"><b>Start here:</b> show your participant the two examples above. On each trial they press space, a single line flashes for a moment, and they press <b>F</b> if it looked like a zigzag or <b>J</b> if it looked wavy. Half the lines are really wavy and half are really zigzag. Six practice trials come first and are not scored.</p>
+      <div class="expcards" role="radiogroup" aria-label="Experiment" id="r-exps"></div>
+      <div class="controls">
+        <div class="ctl"><label for="r-name">Participant</label><input type="text" id="r-name" placeholder="Friend A" autocomplete="off"></div>
+        <div class="ctl"><label for="r-reps">Repeats per condition</label><select id="r-reps"></select></div>
+        <div class="ctl"><label for="r-dur">Flash duration</label><select id="r-dur"></select></div>
+      </div>
+      <div class="row"><button class="btn primary" id="r-start">Start session</button><button class="btn" id="r-preview">Preview a line</button><span class="meta" id="r-count"></span></div>
+      <details>
+        <summary>How this matches the paper</summary>
+        <ul>
+          <li>Same as the paper: wavelength 40 px, line 800 px wide, low curvature 10 px from peak to trough (126.9° corners) and high curvature 20 px (90° corners), gray background 128, black and white segments, a 500 ms blank, F/J answers, 6 practice trials, and conditions repeated 16 times (8 in Experiment 2) in random order. Score: proportion correct, where 50% is guessing.</li>
+          <li>Offsets: the paper reports 7 levels from 0 to π/2 (and uses π/6 and π/3 in Experiment 2), so this lab uses 7 equal steps of π/12.</li>
+          <li>Flash: the paper showed each line for one frame (13.3 ms). That is often too brief to see on a laptop, so the default here is 200 ms; the one-frame option is still there.</li>
+          <li>The paper does not say which key meant zigzag. Here F = zigzag and J = wavy.</li>
+          <li>The paper does not give the line thickness or how many lines were shown. Here one 5 px line is shown in the center.</li>
+          <li>Experiment 2’s “no color change” line is drawn in that condition’s light color, so it stays visible on white.</li>
+          <li>Experiment 3’s black segments: the paper does not give their length. Here each one is half as long as an alternating segment and starts where the color would change.</li>
+          <li>The paper used a 75 Hz CRT at 57 cm (the line spanned 30.7°). A laptop frame is usually about 17 ms, and the line looks smaller unless you sit closer.</li>
+        </ul>
+      </details>
+    </div>
+    <div id="trial" hidden style="display:flex;flex-direction:column;gap:12px">
+      <div class="row" style="justify-content:space-between"><span class="meta" id="tr-meta"></span><button class="btn danger" id="tr-quit">End early</button></div>
+      <div class="progress"><i id="tr-bar"></i></div>
+      <button class="btn primary" id="tr-next">Show next line (space)</button>
+      <div class="answer">
+        <button class="z" id="a-z"><svg viewBox="0 0 84 22" aria-hidden="true"><path d="M2 11 L12 3 L22 11 L32 19 L42 11 L52 3 L62 11 L72 19 L82 11" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Zigzag<kbd>F</kbd></button>
+        <button class="s" id="a-w"><svg viewBox="0 0 84 22" aria-hidden="true"><path d="M2 11 Q12 -1 22 11 T42 11 T62 11 T82 11" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Wavy<kbd>J</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="panel" id="p-res" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2>Results</h2>
+      <div class="row">
+        <select id="v-exp" aria-label="Experiment"></select>
+        <select id="v-who" aria-label="Participant"></select>
+      </div>
+    </div>
+    <div id="res-body"></div>
+    <div class="row">
+      <button class="btn primary" id="x-copy">Copy all data (CSV)</button>
+      <button class="btn danger" id="x-clear">Delete all sessions</button>
+      <span class="meta" id="x-msg"></span>
+    </div>
+    <div id="x-confirm" hidden class="confirm">Delete every saved session? This cannot be undone. <button class="btn danger" id="x-yes">Delete</button><button class="btn" id="x-no">Keep</button></div>
+    <textarea id="x-fallback" hidden readonly aria-label="CSV data"></textarea>
+  </section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const W = 900, H = 360;
+const cv = $("cv"), ctx = cv.getContext("2d");
+const gray = g => `rgb(${g},${g},${g})`;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- drawing ----------
+// One line. A = amplitude (half of peak-to-trough), wl = wavelength, p = offset as a share of π/2
+// (0 = color changes at the turning points, 1 = halfway between them), mode alt | seg | solid.
+function line(y, o) {
+  const {A, wl, p, shape, x0, x1, lw} = o;
+  const f = x => { const t = 2 * Math.PI * (x - x0) / wl; return shape === "tri" ? A * (2 / Math.PI) * Math.asin(Math.sin(t)) : A * Math.sin(t); };
+  const path = (a, b, col) => { ctx.strokeStyle = col; ctx.beginPath(); for (let x = a; x <= b + 0.01; x += 0.5) { const xx = Math.min(x, b); if (x === a) ctx.moveTo(xx, y - f(xx)); else ctx.lineTo(xx, y - f(xx)); } ctx.stroke(); };
+  ctx.lineWidth = lw; ctx.lineCap = "butt"; ctx.lineJoin = "round";
+  if (o.mode === "solid") { path(x0, x1, o.color); return; }
+  const half = wl / 2, b0 = x0 + (wl / 4) * (1 - p) - half;
+  if (o.mode === "seg") path(x0, x1, gray(o.light));
+  for (let k = 0, s = b0; s < x1; k++, s += half) {
+    const isDark = k % 2 === 0;
+    if (o.mode === "seg") {
+      if (!isDark) continue;
+      const a = Math.max(s, x0), b = Math.min(s + half / 2, x1);
+      if (b > a) path(a, b, gray(o.dark));
+      continue;
+    }
+    const a = Math.max(s, x0), b = Math.min(s + half, x1);
+    if (b > a) path(a, b, gray(isDark ? o.dark : o.light));
+  }
+}
+function demoScene(d) {
+  ctx.fillStyle = gray(d.bg); ctx.fillRect(0, 0, W, H);
+  const n = d.classic ? 4 : 3;
+  for (let i = 0; i < n; i++) line(H * (i + 1) / (n + 1), {A: d.A, wl: 64, p: d.classic ? (i % 2 ? 1 : 0) : d.p, shape: "sine", x0: 60, x1: W - 60, lw: 7, dark: 34, light: 236, mode: "alt"});
+}
+function examples() {
+  ctx.fillStyle = gray(247); ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "left";
+  const label = (t, s, y) => { ctx.fillStyle = "#1c2220"; ctx.font = '600 22px "Poppins", sans-serif'; ctx.fillText(t, 60, y); ctx.fillStyle = "#5a6560"; ctx.font = '400 15px "Poppins", sans-serif'; ctx.fillText(s, 60, y + 24); };
+  label("WAVY", "Smooth, rounded bends. Press J.", 46);
+  label("ZIGZAG", "Straight pieces with sharp corners. Press F.", 206);
+  line(128, {A: 10, wl: 64, p: 0, shape: "sine", x0: 60, x1: W - 60, lw: 6, mode: "solid", color: "#1c2220"});
+  line(288, {A: 10, wl: 64, p: 0, shape: "tri", x0: 60, x1: W - 60, lw: 6, mode: "solid", color: "#1c2220"});
+}
+function drawStim(c) {
+  ctx.fillStyle = gray(c.bg); ctx.fillRect(0, 0, W, H);
+  line(H / 2, {A: c.amp, wl: 40, p: c.off == null ? 0 : c.off / 0.5, shape: c.shape, x0: 50, x1: 850, lw: 5, dark: c.dark, light: c.light, mode: c.coloring === "none" ? "solid" : c.coloring, color: gray(c.light)});
+}
+function promptScene(o) {
+  ctx.fillStyle = gray(128); ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.fillStyle = "#f4f4f2";
+  ctx.font = '600 26px "Poppins", sans-serif'; ctx.fillText(o.text, W / 2, H / 2 - 6);
+  ctx.font = '400 16px "Poppins", sans-serif'; ctx.fillStyle = "#e2e2e0"; ctx.fillText(o.sub, W / 2, H / 2 + 24);
+}
+let current = null, view = "demo";
+function redraw() {
+  if (!current) return;
+  if (current.kind === "examples") examples();
+  else if (current.kind === "demo") demoScene(current);
+  else if (current.kind === "stim") drawStim(current.c);
+  else if (current.kind === "prompt") promptScene(current);
+  else { ctx.fillStyle = gray(current.bg); ctx.fillRect(0, 0, W, H); }
+}
+function fit() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); redraw(); }
+
+// ---------- demo ----------
+const OFFNAMES = ["0", "π/12", "π/6", "π/4", "π/3", "5π/12", "π/2"];
+function demo() {
+  const A = +$("d-amp").value, i = +$("d-p").value, bg = +$("d-bg").value, classic = $("d-mode").value === "classic";
+  $("o-amp").textContent = A + " px"; $("o-p").textContent = OFFNAMES[i]; $("o-bg").textContent = bg;
+  current = {kind: "demo", A, p: i / 6, bg, classic}; redraw();
+}
+["d-amp", "d-bg", "d-mode"].forEach(id => $(id).addEventListener("input", demo));
+$("d-p").addEventListener("input", () => { if ($("d-mode").value === "classic") $("d-mode").value = "single"; demo(); });
+
+// ---------- the three experiments ----------
+const OFF7 = [0, 1, 2, 3, 4, 5, 6].map(i => i / 12);
+const OFF4 = [0, 1 / 6, 1 / 3, 1 / 2];
+const SH = ["sine", "tri"];
+const eqOff = (a, b) => (a == null || b == null) ? a === b : Math.abs(a - b) < 1e-6;
+const offLabel = o => o == null ? "none" : OFFNAMES[Math.round(o * 12)];
+const EXPS = {
+  e1: {
+    title: "Experiment 1", what: "Offset × curvature", paper: 16, opts: [16, 8, 4, 2],
+    blurb: "Wavy and zigzag lines at low and high curvature on gray, color change moved from the bends to halfway in 7 steps.",
+    conds() { const o = []; SH.forEach(s => [["low", 5], ["high", 10]].forEach(([cu, a]) => OFF7.forEach(off => o.push({exp: "e1", shape: s, curv: cu, amp: a, off, bg: 128, dark: 0, light: 255, contrast: "full", coloring: "alt"})))); return o; },
+    panels: [{title: "Gray background", f: () => true, xs: OFF7}],
+    series: [
+      {name: "Wavy, low curvature", col: "var(--zig)", dash: "", f: c => c.shape === "sine" && c.curv === "low"},
+      {name: "Wavy, high curvature", col: "var(--zig)", dash: "5 4", f: c => c.shape === "sine" && c.curv === "high"},
+      {name: "Zigzag, low curvature", col: "var(--accent)", dash: "", f: c => c.shape === "tri" && c.curv === "low"},
+      {name: "Zigzag, high curvature", col: "var(--accent)", dash: "5 4", f: c => c.shape === "tri" && c.curv === "high"}],
+    key: [{name: "Wavy, low curvature, offset 0", f: c => c.shape === "sine" && c.curv === "low" && eqOff(c.off, 0), ci: "9% to 40%"}],
+    finding: "Only low-curvature wavy lines with the color change at the bends were misjudged. At offset 0, accuracy fell below chance: people saw zigzags. The other three line types stayed accurate at every offset."
+  },
+  e2: {
+    title: "Experiment 2", what: "Background × contrast", paper: 8, opts: [8, 4, 2, 1],
+    blurb: "Low-curvature lines on black, gray, or white, with strong or weak segment contrast, 4 offsets plus a line with no color change.",
+    conds() { const o = []; SH.forEach(s => [0, 128, 255].forEach(bg => [["strong", 32, 224], ["weak", 96, 160]].forEach(([ct, d, l]) => OFF4.concat([null]).forEach(off => o.push({exp: "e2", shape: s, curv: "low", amp: 5, off, bg, dark: d, light: l, contrast: ct, coloring: off == null ? "none" : "alt"}))))); return o; },
+    panels: [
+      {title: "Black background", f: c => c.bg === 0, xs: OFF4.concat([null])},
+      {title: "Gray background", f: c => c.bg === 128, xs: OFF4.concat([null])},
+      {title: "White background", f: c => c.bg === 255, xs: OFF4.concat([null])}],
+    series: [
+      {name: "Wavy, strong contrast", col: "var(--zig)", dash: "", f: c => c.shape === "sine" && c.contrast === "strong"},
+      {name: "Wavy, weak contrast", col: "var(--zig)", dash: "5 4", f: c => c.shape === "sine" && c.contrast === "weak"},
+      {name: "Zigzag, strong contrast", col: "var(--accent)", dash: "", f: c => c.shape === "tri" && c.contrast === "strong"},
+      {name: "Zigzag, weak contrast", col: "var(--accent)", dash: "5 4", f: c => c.shape === "tri" && c.contrast === "weak"}],
+    key: [
+      {name: "Wavy, gray, strong contrast, offset 0", f: c => c.shape === "sine" && c.bg === 128 && c.contrast === "strong" && eqOff(c.off, 0), ci: "2% to 39%"},
+      {name: "Wavy, gray, weak contrast, offset 0", f: c => c.shape === "sine" && c.bg === 128 && c.contrast === "weak" && eqOff(c.off, 0), ci: "1% to 31%"}],
+    finding: "Wavy lines were seen as zigzags only on the gray background with the color change at the bends, at both contrasts. On black or white, where both segments are lighter or both darker than the background, there was no illusion."
+  },
+  e3: {
+    title: "Experiment 3", what: "Alternating vs. black segments", paper: 16, opts: [16, 8, 4, 2],
+    blurb: "Low-curvature lines on gray, either alternating black and white or a white line with black segments, 7 offsets.",
+    conds() { const o = []; SH.forEach(s => ["alt", "seg"].forEach(co => OFF7.forEach(off => o.push({exp: "e3", shape: s, curv: "low", amp: 5, off, bg: 128, dark: 0, light: 255, contrast: "full", coloring: co})))); return o; },
+    panels: [{title: "Gray background", f: () => true, xs: OFF7}],
+    series: [
+      {name: "Wavy, alternating", col: "var(--zig)", dash: "", f: c => c.shape === "sine" && c.coloring === "alt"},
+      {name: "Wavy, black segments", col: "var(--zig)", dash: "5 4", f: c => c.shape === "sine" && c.coloring === "seg"},
+      {name: "Zigzag, alternating", col: "var(--accent)", dash: "", f: c => c.shape === "tri" && c.coloring === "alt"},
+      {name: "Zigzag, black segments", col: "var(--accent)", dash: "5 4", f: c => c.shape === "tri" && c.coloring === "seg"}],
+    key: [
+      {name: "Wavy, alternating, offset 0", f: c => c.shape === "sine" && c.coloring === "alt" && eqOff(c.off, 0), ci: "5% to 48%"},
+      {name: "Wavy, black segments, offset 0", f: c => c.shape === "sine" && c.coloring === "seg" && eqOff(c.off, 0), ci: "1% to 38%"}],
+    finding: "The illusion appeared with black segments on a white line too, so a full black/white alternation is not needed. A contrast-polarity change at the bend is enough."
+  }
+};
+const condLabel = c => [c.shape === "sine" ? "Wavy" : "Zigzag", c.exp === "e1" ? c.curv + " curvature" : "", c.exp === "e2" ? (c.bg === 0 ? "black" : c.bg === 128 ? "gray" : "white") + ", " + c.contrast : "", c.exp === "e3" ? (c.coloring === "seg" ? "black segments" : "alternating") : ""].filter(Boolean).join(", ");
+
+// ---------- setup ----------
+let expSel = "e1";
+$("r-exps").innerHTML = Object.entries(EXPS).map(([k, e]) => `<label><input type="radio" name="exp" value="${k}" ${k === "e1" ? "checked" : ""}><b>${e.title}: ${e.what}</b><span>${e.blurb}</span><span class="meta">${e.conds().length} conditions × ${e.paper} = ${e.conds().length * e.paper} trials in the paper</span></label>`).join("");
+$("r-exps").addEventListener("change", e => { if (e.target.name === "exp") { expSel = e.target.value; repOpts(); } });
+function repOpts() {
+  const e = EXPS[expSel], n = e.conds().length;
+  $("r-reps").innerHTML = e.opts.map(r => `<option value="${r}">${r}${r === e.paper ? " (as in the paper)" : ""}: ${n * r} trials</option>`).join("");
+  count();
+}
+let frameMs = 16.7;
+function durOpts() {
+  const s = $("r-dur"), v = s.value || "ms200", f = ms => Math.round(ms);
+  s.innerHTML = [["ms200", "200 ms (recommended)"], ["ms100", "100 ms"], ["ms500", "500 ms"], ["f1", `1 frame, about ${f(frameMs)} ms (paper: 13.3 ms, often too brief to see)`], ["until", "Until answered"]].map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+  s.value = v;
+}
+(function measure() { const ts = []; const step = t => { ts.push(t); if (ts.length < 32) requestAnimationFrame(step); else { const d = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b); frameMs = d[Math.floor(d.length / 2)] || 16.7; durOpts(); } }; requestAnimationFrame(step); })();
+function count() { const n = EXPS[expSel].conds().length * +$("r-reps").value; $("r-count").textContent = `${n} trials + 6 practice, about ${Math.max(1, Math.round((n + 6) * 1.7 / 60))} min`; }
+$("r-reps").addEventListener("change", count);
+$("r-preview").onclick = () => {
+  const on = current && current.kind === "stim";
+  current = on ? {kind: "examples"} : {kind: "stim", c: {shape: "sine", amp: 5, off: 0, bg: 128, dark: 0, light: 255, coloring: "alt"}};
+  redraw(); $("r-preview").textContent = on ? "Preview a line" : "Back to examples";
+};
+durOpts(); repOpts();
+
+// ---------- storage ----------
+const KEY = "cbl-takahashi-v1";
+let sessions = [];
+try { sessions = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { sessions = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sessions)); } catch (e) {} };
+
+// ---------- running ----------
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let run = null;
+$("r-start").onclick = () => {
+  const e = EXPS[expSel], reps = +$("r-reps").value, conds = e.conds(), q = [];
+  conds.forEach(c => { for (let r = 0; r < reps; r++) q.push(Object.assign({}, c)); });
+  const prac = shuffle(conds.slice()).slice(0, 6).map(c => Object.assign({practice: true}, c));
+  run = {name: $("r-name").value.trim() || ("Participant " + (sessions.length + 1)), time: new Date().toISOString(), exp: expSel, reps, dur: $("r-dur").value, frameMs: Math.round(frameMs * 10) / 10, queue: prac.concat(shuffle(q)), nPrac: prac.length, i: 0, data: [], phase: "ready", t0: 0};
+  $("setup").hidden = true; $("trial").hidden = false; ready();
+  try { document.querySelector(".stage").scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) {}
+};
+function ready() {
+  if (run.i >= run.queue.length) return finish();
+  const pr = run.i < run.nPrac, main = run.queue.length - run.nPrac;
+  $("tr-meta").textContent = run.name + " · " + EXPS[run.exp].title + " · " + (pr ? `practice ${run.i + 1} of ${run.nPrac}` : `trial ${run.i - run.nPrac + 1} of ${main}`);
+  $("tr-bar").style.width = (pr ? 0 : 100 * (run.i - run.nPrac) / main) + "%";
+  run.phase = "ready"; $("tr-next").hidden = false;
+  current = {kind: "prompt", text: pr ? (run.i === 0 ? "Practice" : "Practice: ready") : (run.i === run.nPrac ? "Practice done. The real trials start now." : "Ready"), sub: "Press space for the next line, then F = zigzag, J = wavy"};
+  redraw();
+}
+function showNext() {
+  if (!run || run.phase !== "ready") return;
+  const c = run.queue[run.i], id = run.i;
+  run.phase = "blank"; $("tr-next").hidden = true;
+  current = {kind: "blank", bg: c.bg}; redraw();
+  setTimeout(() => {
+    if (!run || run.i !== id) return;
+    requestAnimationFrame(() => {
+      if (!run || run.i !== id) return;
+      current = {kind: "stim", c}; redraw();
+      run.t0 = performance.now(); run.phase = "stim";
+      const d = run.dur, t0 = run.t0;
+      if (d === "until") return;
+      const clear = () => { if (!run || run.i !== id) return; current = {kind: "blank", bg: c.bg}; redraw(); };
+      if (d === "f1") { requestAnimationFrame(clear); return; }
+      const ms = +d.slice(2);
+      const tick = () => { if (!run || run.i !== id) return; if (performance.now() - t0 >= ms - 4) clear(); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }, 500);
+}
+function answer(r) {
+  if (!run || run.phase !== "stim") return;
+  const c = run.queue[run.i];
+  if (!c.practice) run.data.push(Object.assign({}, c, {resp: r, correct: (r === "z") === (c.shape === "tri"), rt: Math.round(performance.now() - run.t0)}));
+  run.i++; ready();
+}
+function finish() {
+  const r = run; run = null;
+  if (r.data.length) { sessions.push({name: r.name, time: r.time, exp: r.exp, reps: r.reps, flash: r.dur, frameMs: r.frameMs, trials: r.data}); save(); }
+  $("trial").hidden = true; $("setup").hidden = false; $("r-name").value = "";
+  fillRes(r.exp, r.data.length ? String(sessions.length - 1) : "all"); go("res");
+}
+$("tr-next").onclick = showNext;
+$("a-z").onclick = () => answer("z");
+$("a-w").onclick = () => answer("w");
+$("tr-quit").onclick = () => { if (run) finish(); };
+document.addEventListener("keydown", e => {
+  if (!run) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); showNext(); }
+  else if (k === "f") { e.preventDefault(); answer("z"); }
+  else if (k === "j") { e.preventDefault(); answer("w"); }
+});
+
+// ---------- results ----------
+function fillRes(exp, who) {
+  const have = Object.keys(EXPS).filter(k => sessions.some(s => s.exp === k));
+  $("v-exp").innerHTML = Object.keys(EXPS).map(k => `<option value="${k}">${EXPS[k].title}${have.includes(k) ? "" : " (no data yet)"}</option>`).join("");
+  $("v-exp").value = exp || have[have.length - 1] || "e1";
+  fillWho(who);
+}
+function fillWho(who) {
+  const e = $("v-exp").value, list = sessions.map((s, i) => [s, i]).filter(([s]) => s.exp === e);
+  $("v-who").innerHTML = `<option value="all">All participants</option>` + list.map(([s, i]) => `<option value="${i}">${esc(s.name)}</option>`).join("");
+  $("v-who").value = who && list.some(([, i]) => String(i) === who) ? who : "all";
+}
+$("v-exp").onchange = () => { fillWho(); renderRes(); };
+$("v-who").onchange = renderRes;
+function pick() { const e = $("v-exp").value, w = $("v-who").value; return w === "all" ? sessions.filter(s => s.exp === e) : [sessions[+w]].filter(Boolean); }
+const pctOf = t => t.length ? 100 * t.filter(d => d.correct).length / t.length : null;
+function chart(xs, series, trials) {
+  const x0 = 44, x1 = 300, y0 = 150, y1 = 14, n = xs.length;
+  const X = i => x0 + i * (x1 - x0) / (n - 1), Y = p => y0 - (p / 100) * (y0 - y1);
+  let g = `<svg viewBox="0 0 320 184" role="img" aria-label="Percent correct by color-change offset">`;
+  g += `<rect x="${x0}" y="${Y(50)}" width="${x1 - x0}" height="${Y(0) - Y(50)}" fill="var(--zig-soft)" opacity="0.55"/>`;
+  [0, 50, 100].forEach(p => { g += `<line x1="${x0}" x2="${x1}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--rule)" ${p === 50 ? 'stroke-dasharray="4 4"' : ""}/><text x="${x0 - 6}" y="${Y(p) + 4}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--mono)">${p}%</text>`; });
+  g += `<text x="${x0 + 4}" y="${Y(50) - 4}" text-anchor="start" font-size="9.5" fill="var(--muted)">chance</text>`;
+  xs.forEach((v, i) => { g += `<text x="${X(i)}" y="${y0 + 15}" text-anchor="middle" font-size="9.5" fill="var(--muted)" font-family="var(--mono)">${offLabel(v)}</text>`; });
+  g += `<text x="${(x0 + x1) / 2}" y="180" text-anchor="middle" font-size="10" fill="var(--muted)">Color-change offset (0 = at the bends)</text>`;
+  series.forEach(s => {
+    const pts = xs.map((v, i) => { const t = trials.filter(d => s.f(d) && eqOff(d.off, v)); return t.length ? {i, p: pctOf(t), k: t.filter(d => d.correct).length, n: t.length, v} : null; }).filter(Boolean);
+    if (pts.length > 1) g += `<polyline fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash}" points="${pts.map(q => X(q.i) + "," + Y(q.p)).join(" ")}"/>`;
+    pts.forEach(q => { g += `<circle cx="${X(q.i)}" cy="${Y(q.p)}" r="3.5" fill="${s.dash ? "var(--panel)" : s.col}" stroke="${s.col}" stroke-width="2"><title>${s.name}, offset ${offLabel(q.v)}: ${q.k} of ${q.n} correct</title></circle>`; });
+  });
+  return g + "</svg>";
+}
+function renderRes() {
+  const e = $("v-exp").value, ex = EXPS[e], body = $("res-body"), ss = pick();
+  if (!ss.length) { body.innerHTML = `<div class="empty">No ${ex.title} sessions yet. Run one on the <b>Run test</b> tab and the accuracy charts will appear here.</div>`; return; }
+  const tr = ss.flatMap(s => s.trials);
+  let h = `<p class="hint">Each chart shows the <b>percentage of correct answers</b> for each kind of line. 50% is guessing. In the shaded area below 50%, people mostly reported the opposite shape: for wavy lines, that is curvature blindness.</p>`;
+  h += `<div class="legend">${ex.series.map(s => `<span><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" stroke="${s.col}" stroke-width="2.5" stroke-dasharray="${s.dash}"/></svg>${s.name}</span>`).join("")}</div>`;
+  h += `<div class="charts">${ex.panels.map(p => `<div class="chart"><h3>${p.title}</h3>${chart(p.xs, ex.series, tr.filter(p.f))}</div>`).join("")}</div>`;
+  h += `<h3 style="font-size:15px;margin:6px 0 0">Your key result vs. Takahashi (2017)</h3><div class="tbl"><table><thead><tr><th>Condition</th><th class="num">Your accuracy</th><th class="num">Paper, 95% CI</th><th>Verdict</th></tr></thead><tbody>`;
+  ex.key.forEach(k => { const t = tr.filter(k.f), p = pctOf(t); h += `<tr><td>${k.name}</td><td class="num">${p == null ? "no trials" : Math.round(p) + "% (" + t.filter(d => d.correct).length + " of " + t.length + ")"}</td><td class="num">${k.ci}</td><td>${p == null ? "" : p < 50 ? '<span class="chip ill">Illusion: seen as zigzag</span>' : '<span class="chip">Seen correctly</span>'}</td></tr>`; });
+  h += `</tbody></table></div><p class="hint"><b>Paper’s finding:</b> ${ex.finding}</p>`;
+  const groups = new Map();
+  tr.forEach(d => { const k = [d.shape, d.curv, d.bg, d.contrast, d.coloring, d.off == null ? "n" : Math.round(d.off * 12)].join("|"); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); });
+  const rows = [...groups.values()].sort((a, b) => condLabel(a[0]).localeCompare(condLabel(b[0])) || (a[0].off ?? 9) - (b[0].off ?? 9));
+  h += `<details><summary>All ${rows.length} conditions</summary><div class="tbl"><table><thead><tr><th>Line</th><th>Offset</th><th class="num">Trials</th><th class="num">Correct</th><th class="num">% correct</th></tr></thead><tbody>${rows.map(t => `<tr><td>${condLabel(t[0])}</td><td>${offLabel(t[0].off)}</td><td class="num">${t.length}</td><td class="num">${t.filter(d => d.correct).length}</td><td class="num">${Math.round(pctOf(t))}%</td></tr>`).join("")}</tbody></table></div></details>`;
+  h += `<p class="meta">${ss.length} session(s), ${tr.length} scored trials</p>`;
+  body.innerHTML = h;
+}
+function csv() {
+  const rows = ["participant,session_time,experiment,flash,frame_ms,trial,shape,curvature,amplitude_px,offset,background,dark,light,coloring,response,correct,rt_ms"];
+  sessions.forEach(s => s.trials.forEach((t, i) => rows.push([`"${s.name.replace(/"/g, '""')}"`, s.time, s.exp, s.flash || (s.flashFrames ? "f" + s.flashFrames : "until"), s.frameMs, i + 1, t.shape === "sine" ? "wavy" : "zigzag", t.curv, t.amp, offLabel(t.off), t.bg, t.dark, t.light, t.coloring, t.resp === "z" ? "zigzag" : "wavy", t.correct ? 1 : 0, t.rt].join(","))));
+  return rows.join("\n");
+}
+$("x-copy").onclick = () => {
+  const t = csv(), fb = () => { const a = $("x-fallback"); a.hidden = false; a.value = t; a.focus(); a.select(); $("x-msg").textContent = "Select all and copy the text below."; };
+  try { navigator.clipboard.writeText(t).then(() => { $("x-msg").textContent = "Copied " + (t.split("\n").length - 1) + " rows."; }, fb); } catch (e) { fb(); }
+};
+$("x-clear").onclick = () => { $("x-confirm").hidden = false; };
+$("x-no").onclick = () => { $("x-confirm").hidden = true; };
+$("x-yes").onclick = () => { sessions = []; save(); $("x-confirm").hidden = true; $("x-msg").textContent = "All sessions deleted."; fillRes(); renderRes(); };
+
+// ---------- tabs ----------
+function go(v) {
+  view = v;
+  ["demo", "run", "res"].forEach(k => { $("p-" + k).hidden = k !== v; $("t-" + k).setAttribute("aria-selected", String(k === v)); });
+  if (v === "demo") demo();
+  else if (v === "run") { if (!run) { current = {kind: "examples"}; redraw(); $("r-preview").textContent = "Preview a line"; } }
+  else { current = {kind: "demo", A: 10, p: 0, bg: 128, classic: true}; redraw(); renderRes(); }
+}
+$("t-demo").onclick = () => go("demo");
+$("t-run").onclick = () => go("run");
+$("t-res").onclick = () => { fillRes($("v-exp").value || undefined, $("v-who").value); go("res"); };
+fillRes();
+window.addEventListener("resize", fit);
+try { new ResizeObserver(() => fit()).observe(cv); } catch (e) {}
+demo(); fit();
+}
+</script>
+</body></html>
